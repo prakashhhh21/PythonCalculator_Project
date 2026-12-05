@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Interactive Calculator &amp; Unit Converter — Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0b0f14;
+    --surface: #11161d;
+    --surface-raised: #161d26;
+    --border: #2a3542;
+    --text: #d7e0ea;
+    --text-dim: #8b98a8;
+    --accent: #34d399;
+    --accent-dim: #0f3b2d;
+    --error: #f87171;
+    --warn: #fbbf24;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    background:
+      radial-gradient(1200px 600px at 70% -10%, rgba(52, 211, 153, 0.07), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 48px;
+    line-height: 1.5;
+  }
+
+  .page-header {
+    width: 100%;
+    max-width: 860px;
+    margin-bottom: 20px;
+  }
+
+  .page-header h1 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .page-header p {
+    color: var(--text-dim);
+    font-size: 0.82rem;
+    margin-top: 6px;
+  }
+
+  .terminal {
+    width: 100%;
+    max-width: 860px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  }
+
+  .terminal-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--surface-raised);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dots { display: flex; gap: 7px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .dot-red { background: #ff5f57; }
+  .dot-yellow { background: #febc2e; }
+  .dot-green { background: #28c840; }
+
+  .terminal-title {
+    flex: 1;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+  }
+
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.7rem;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--accent-dim);
+    color: var(--accent);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    white-space: nowrap;
+  }
+
+  .status .pulse {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+
+  .status.error { background: #3b1d1d; color: var(--error); border-color: rgba(248, 113, 113, 0.35); }
+
+  .terminal-body {
+    height: 540px;
+    overflow-y: auto;
+    padding: 18px 20px;
+    font-size: 0.85rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .terminal-body .line-out { color: var(--text); }
+  .terminal-body .line-err { color: var(--error); }
+  .terminal-body .line-sys { color: var(--text-dim); font-style: italic; }
+  .terminal-body .line-echo { color: var(--accent); }
+
+  .cursor {
+    display: inline-block;
+    width: 8px;
+    height: 1em;
+    background: var(--accent);
+    vertical-align: text-bottom;
+    animation: blink 1.1s steps(1) infinite;
+  }
+
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .terminal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--surface-raised);
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .terminal-footer .hint {
+    font-size: 0.72rem;
+    color: var(--text-dim);
+  }
+
+  button.run {
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 8px 18px;
+    border-radius: 8px;
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    background: var(--accent-dim);
+    color: var(--accent);
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+
+  button.run:hover:not(:disabled) { background: #14532d; }
+  button.run:active:not(:disabled) { transform: scale(0.97); }
+  button.run:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .page-footer {
+    width: 100%;
+    max-width: 860px;
+    margin-top: 16px;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+  }
+
+  .page-footer code { color: var(--accent); }
+
+  @media (max-width: 560px) {
+    .terminal-body { height: 440px; font-size: 0.78rem; }
+    .terminal-title { display: none; }
+  }
+</style>
+  <meta property="og:image" content="https://bolt.new/static/og_default.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://bolt.new/static/og_default.png">
+</head>
+<body>
+
+<header class="page-header">
+  <h1>Interactive Calculator &amp; Unit Converter</h1>
+  <p>Live preview of your Python CLI — real Python (Pyodide) running the code from <code>calculator.py</code> inside your browser.</p>
+</header>
+
+<div class="terminal">
+  <div class="terminal-bar">
+    <div class="dots">
+      <span class="dot dot-red"></span>
+      <span class="dot dot-yellow"></span>
+      <span class="dot dot-green"></span>
+    </div>
+    <div class="terminal-title">calculator.py — python3 calculator.py</div>
+    <span class="status" id="status"><span class="pulse"></span><span id="statusText">Loading Python…</span></span>
+  </div>
+
+  <div class="terminal-body" id="terminal"></div>
+
+  <div class="terminal-footer">
+    <span class="hint">Type your answers into the popup boxes — each question from the program opens one.</span>
+    <button class="run" id="runBtn" disabled>RUN</button>
+  </div>
+</div>
+
+<footer class="page-footer">
+  The program source lives in <code>calculator.py</code>; this preview embeds a copy so it runs with no server.
+</footer>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script type="text/x-python" id="pythonSource">
+"""
+Interactive Calculator & Unit Converter
+----------------------------------------
+A beginner-friendly command-line program that shows how functions,
+conditionals, loops, and user input work together.
+
+Run it with:  python3 calculator.py
+"""
+
+
+# ---------------------------------------------------------------
+# 1. BASIC ARITHMETIC
+# ---------------------------------------------------------------
+
+def calculate(first: float, second: float, operator: str) -> float:
+    """
+    Perform a basic arithmetic operation on two numbers.
+
+    Returns the result, or raises ZeroDivisionError if the
+    user tries to divide by zero (caught by the caller).
+    """
+    if operator == "+":
+        return first + second
+    elif operator == "-":
+        return first - second
+    elif operator == "*":
+        return first * second
+    elif operator == "/":
+        if second == 0:
+            raise ZeroDivisionError
+        return first / second
+
+
+def run_calculator() -> None:
+    """Ask for two numbers and an operator, then show the result."""
+    first = ask_for_number("Enter the first number: ")
+    second = ask_for_number("Enter the second number: ")
+
+    # Keep asking until the user picks a valid operator.
+    while True:
+        operator = input("Choose an operation (+, -, *, /): ").strip()
+        if operator in ("+", "-", "*", "/"):
+            break
+        print("Invalid operation. Please type one of: + - * /")
+
+    try:
+        result = calculate(first, second, operator)
+        print(f"\nResult: {first} {operator} {second} = {result}\n")
+    except ZeroDivisionError:
+        # Graceful handling instead of crashing the program.
+        print("\nOops! Division by zero is not allowed. Try again.\n")
+
+
+# ---------------------------------------------------------------
+# 2. UNIT CONVERSION (distance & temperature)
+# ---------------------------------------------------------------
+
+# Conversion factors as constants: easy to find and update later.
+KM_TO_MILES = 0.621371
+MILES_TO_KM = 1.609344
+
+
+def run_distance_converter() -> None:
+    """Convert between kilometers and miles."""
+    print("\n  1) Kilometers to Miles")
+    print("  2) Miles to Kilometers")
+
+    choice = input("Choose an option (1 or 2): ").strip()
+
+    if choice == "1":
+        km = ask_for_number("Enter distance in kilometers: ")
+        print(f"{km} km = {km * KM_TO_MILES:.2f} miles\n")
+    elif choice == "2":
+        miles = ask_for_number("Enter distance in miles: ")
+        print(f"{miles} miles = {miles * MILES_TO_KM:.2f} km\n")
+    else:
+        print("Invalid choice. Please pick 1 or 2.\n")
+
+
+def run_temperature_converter() -> None:
+    """Convert between Celsius and Fahrenheit."""
+    print("\n  1) Celsius to Fahrenheit")
+    print("  2) Fahrenheit to Celsius")
+
+    choice = input("Choose an option (1 or 2): ").strip()
+
+    if choice == "1":
+        celsius = ask_for_number("Enter temperature in Celsius: ")
+        fahrenheit = (celsius * 9 / 5) + 32
+        print(f"{celsius}°C = {fahrenheit:.2f}°F\n")
+    elif choice == "2":
+        fahrenheit = ask_for_number("Enter temperature in Fahrenheit: ")
+        celsius = (fahrenheit - 32) * 5 / 9
+        print(f"{fahrenheit}°F = {celsius:.2f}°C\n")
+    else:
+        print("Invalid choice. Please pick 1 or 2.\n")
+
+
+# ---------------------------------------------------------------
+# 3. CURRENCY CONVERSION
+# ---------------------------------------------------------------
+
+# Predefined exchange rates (relative to 1 USD).
+# Update these values anytime; the rest of the code stays the same.
+EXCHANGE_RATES = {
+    "USD": 1.0,
+    "INR": 83.20,
+    "EUR": 0.92,
+}
+
+
+def convert_currency(amount: float, from_currency: str, to_currency: str) -> float:
+    """
+    Convert an amount from one currency to another.
+
+    The trick: first convert to USD (the base currency),
+    then from USD into the target currency.
+    """
+    amount_in_usd = amount / EXCHANGE_RATES[from_currency]
+    return amount_in_usd * EXCHANGE_RATES[to_currency]
+
+
+def run_currency_converter() -> None:
+    """Ask for an amount and two currencies, then show the conversion."""
+    valid_codes = ", ".join(EXCHANGE_RATES)
+
+    # Keep asking until the user types a valid currency code.
+    while True:
+        from_currency = input(f"Convert from {valid_codes}: ").strip().upper()
+        if from_currency in EXCHANGE_RATES:
+            break
+        print(f"Unknown currency '{from_currency}'. Try again.")
+
+    while True:
+        to_currency = input(f"Convert to {valid_codes}: ").strip().upper()
+        if to_currency in EXCHANGE_RATES:
+            break
+        print(f"Unknown currency '{to_currency}'. Try again.")
+
+    amount = ask_for_number(f"Enter amount in {from_currency}: ")
+    result = convert_currency(amount, from_currency, to_currency)
+    print(f"\n{amount:,.2f} {from_currency} = {result:,.2f} {to_currency}\n")
+
+
+# ---------------------------------------------------------------
+# 4. SHARED INPUT HELPERS
+# ---------------------------------------------------------------
+
+def ask_for_number(prompt: str) -> float:
+    """
+    Keep asking the user for a number until they enter a valid one.
+
+    This is the key input-validation pattern:
+    an infinite 'while True' loop combined with try/except.
+    """
+    while True:
+        try:
+            return float(input(prompt))
+        except ValueError:
+            print("That is not a valid number. Please try again.")
+
+
+# ---------------------------------------------------------------
+# 5. MAIN MENU LOOP
+# ---------------------------------------------------------------
+
+def show_menu() -> None:
+    """Display the available options."""
+    print("\n==============================")
+    print(" Interactive Calculator & Unit Converter")
+    print("==============================")
+    print("  1) Basic Arithmetic")
+    print("  2) Distance Conversion (km <-> miles)")
+    print("  3) Temperature Conversion (C <-> F)")
+    print("  4) Currency Conversion (USD, INR, EUR)")
+    print("  5) Exit")
+    print("==============================")
+
+
+def main() -> None:
+    """Run the interactive menu until the user chooses to exit."""
+    running = True
+
+    while running:
+        show_menu()
+        choice = input("Enter your choice (1-5): ").strip()
+
+        if choice == "1":
+            run_calculator()
+        elif choice == "2":
+            run_distance_converter()
+        elif choice == "3":
+            run_temperature_converter()
+        elif choice == "4":
+            run_currency_converter()
+        elif choice == "5":
+            print("Goodbye! Thanks for using the calculator.")
+            running = False  # Setting this to False ends the while loop.
+        else:
+            print("Invalid choice. Please enter a number from 1 to 5.")
+
+
+# This special check means: only run main() when this file is
+# executed directly (python3 calculator.py), not when imported.
+if __name__ == "__main__":
+    main()
+
+</script>
+
+<script>
+  const terminal = document.getElementById("terminal");
+  const statusEl = document.getElementById("status");
+  const statusText = document.getElementById("statusText");
+  const runBtn = document.getElementById("runBtn");
+
+  let cursorEl = null;
+
+  function setStatus(text, isError) {
+    statusText.textContent = text;
+    statusEl.classList.toggle("error", Boolean(isError));
+  }
+
+  function appendLine(text, className) {
+    if (cursorEl) cursorEl.remove();
+    const line = document.createElement("span");
+    line.className = className;
+    line.textContent = text;
+    terminal.appendChild(line);
+    cursorEl = document.createElement("span");
+    cursorEl.className = "cursor";
+    terminal.appendChild(cursorEl);
+    terminal.scrollTop = terminal.scrollHeight;
+  }
+
+  const bootstrapInput = `
+import builtins, sys, js
+
+def _browser_input(prompt=""):
+    if prompt:
+        sys.stdout.write(str(prompt))
+        sys.stdout.flush()
+    result = js.prompt("Interactive Calculator", "")
+    if result is None:
+        result = ""
+    sys.stdout.write(str(result) + "\\n")
+    sys.stdout.flush()
+    return str(result)
+
+builtins.input = _browser_input
+`;
+
+  let pyodide = null;
+  let running = false;
+
+  function pythonSource() {
+    return document.getElementById("pythonSource").textContent.trim() + "\n";
+  }
+
+  async function runProgram() {
+    if (!pyodide || running) return;
+    running = true;
+    runBtn.disabled = true;
+    runBtn.textContent = "RUNNING…";
+    setStatus("Running", false);
+
+    try {
+      pyodide.runPython(bootstrapInput);
+      pyodide.runPython(pythonSource());
+      setStatus("Finished — press RUN to start again", false);
+      appendLine("", "line-sys");
+    } catch (err) {
+      appendLine(String(err.message || err), "line-err");
+      setStatus("Error", true);
+    } finally {
+      running = false;
+      runBtn.disabled = false;
+      runBtn.textContent = "RUN AGAIN";
+    }
+  }
+
+  runBtn.addEventListener("click", runProgram);
+
+  async function init() {
+    try {
+      pyodide = await loadPyodide();
+      pyodide.setStdout({ batched: (s) => appendLine(s, "line-out") });
+      pyodide.setStderr({ batched: (s) => appendLine(s, "line-err") });
+      setStatus("Ready", false);
+      appendLine("", "line-sys");
+      runProgram();
+    } catch (err) {
+      setStatus("Could not load Python", true);
+      appendLine("Failed to load the Python runtime. Check your internet connection and refresh.", "line-err");
+    }
+  }
+
+  window.addEventListener("load", init);
+</script>
+
+</body>
+</html>
